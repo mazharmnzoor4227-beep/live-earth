@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Earth</string>
+    <string name="search_hint">Search city or place</string>
+    <string name="esri_attribution">Powered by Esri — Imagery © Esri, Maxar, Earthstar Geographics</string>
+    <string name="radar_attribution">Rain radar © RainViewer</string>
+    <string name="clouds_attribution">Cloud imagery © NASA GIBS</string>
+</resources>
