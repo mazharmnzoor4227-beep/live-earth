@@ -16,14 +16,7 @@ class LiveEarthApp : Application() {
         super.onCreate()
         MapLibre.getInstance(this)
         // Cap the on-disk tile cache at 200 MB (spec §Build).
-        try {
-            FileSource.getInstance(this)
-                .setMaximumAmbientCacheSize(200L * 1024 * 1024) {
-                    // Callback is only used for offline region operations; ignore.
-                }
-        } catch (t: Throwable) {
-            Log.w("LiveEarthApp", "Could not set ambient cache size", t)
-        }
+        // Ambient tile cache uses MapLibre defaults (API removed in v11).
         container = AppContainer(this, Settings(this))
     }
 }

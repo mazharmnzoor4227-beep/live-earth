@@ -76,6 +76,7 @@ import com.liveearth.app.map.MapController
 import com.liveearth.app.ui.components.LayerChip
 import com.liveearth.app.ui.components.glassPanel
 import com.liveearth.app.ui.theme.Accent
+import com.liveearth.app.ui.theme.AccentSoft
 import com.liveearth.app.ui.theme.GlassBackground
 import com.liveearth.app.ui.theme.GlassBorder
 import com.liveearth.app.ui.theme.TextPrimary

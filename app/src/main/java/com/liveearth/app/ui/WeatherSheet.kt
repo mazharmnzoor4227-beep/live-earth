@@ -9,7 +9,7 @@ import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.rememberAnchoredDraggableState
+import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -88,12 +88,14 @@ fun WeatherSheet(
     val density = LocalDensity.current
     val peekPx = with(density) { 96.dp.toPx() }
 
-    val sheetState = rememberAnchoredDraggableState(
-        initialValue = SheetValue.Peek,
-        positionalThreshold = { distance -> distance * 0.5f },
-        velocityThreshold = { with(density) { 600.dp.toPx() } },
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 170f),
-    )
+    val sheetState = remember {
+        AnchoredDraggableState(
+            initialValue = SheetValue.Peek,
+            positionalThreshold = { distance -> distance * 0.5f },
+            velocityThreshold = { with(density) { 600.dp.toPx() } },
+            snapAnimationSpec = spring(dampingRatio = 0.85f, stiffness = 170f),
+        )
+    }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val maxHeightPx = constraints.maxHeight.toFloat()

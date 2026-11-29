@@ -59,7 +59,7 @@ class MapController(private val context: Context) {
     val isReady get() = map != null && style != null
     val cameraPosition: LatLng? get() = map?.cameraPosition?.target
     val cameraZoom: Double get() = map?.cameraPosition?.zoom ?: 2.0
-    val cameraBearing: Float get() = map?.cameraPosition?.bearing ?: 0f
+    val cameraBearing: Float get() = (map?.cameraPosition?.bearing ?: 0.0).toFloat()
 
     /** Visible lat/lon bounds of the current viewport, if the map is ready. */
     val visibleBounds: org.maplibre.android.geometry.LatLngBounds?
@@ -92,13 +92,13 @@ class MapController(private val context: Context) {
                 isTiltGesturesEnabled = true
             }
             m.addOnCameraMoveListener {
-                onBearingChanged?.invoke(m.cameraPosition.bearing)
+                onBearingChanged?.invoke(m.cameraPosition.bearing.toFloat())
             }
             m.addOnCameraIdleListener {
                 val pos = m.cameraPosition
                 pos.target?.let { onCameraIdle?.invoke(it, pos.zoom) }
             }
-            m.setOnMapClickListener { point ->
+            m.addOnMapClickListener { point ->
                 handleMapClick(point)
                 true
             }
@@ -127,12 +127,10 @@ class MapController(private val context: Context) {
             "esri-imagery",
             TileSet(
                 "2.1.0",
-                arrayOf(
-                    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                )
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
             ).apply {
-                minZoom = 0.0
-                maxZoom = 19.0
+                minZoom = 0f
+                maxZoom = 19f
                 attribution = "Powered by Esri — Imagery © Esri, Maxar, Earthstar Geographics"
             },
             256
@@ -141,12 +139,10 @@ class MapController(private val context: Context) {
             "esri-labels",
             TileSet(
                 "2.1.0",
-                arrayOf(
-                    "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
-                )
+                "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
             ).apply {
-                minZoom = 0.0
-                maxZoom = 19.0
+                minZoom = 0f
+                maxZoom = 19f
             },
             256
         )
@@ -252,15 +248,15 @@ class MapController(private val context: Context) {
             val url = radarTileUrl(playback.host, frame.path)
             val src = RasterSource(
                 "radar-src-$i",
-                TileSet("2.1.0", arrayOf(url)).apply {
-                    minZoom = 0.0
-                    maxZoom = 12.0
+                TileSet("2.1.0", url).apply {
+                    minZoom = 0f
+                    maxZoom = 12f
                 },
                 256
             )
             val layer = RasterLayer("radar-layer-$i", "radar-src-$i").withProperties(
                 PropertyFactory.rasterOpacity(if (i == 0) 0.85f else 0.0f),
-                PropertyFactory.rasterFadeDuration(0),
+                PropertyFactory.rasterFadeDuration(0f),
             )
             runCatching {
                 s.addSource(src)
@@ -331,15 +327,15 @@ class MapController(private val context: Context) {
         hideClouds()
         val src = RasterSource(
             "gibs-src",
-            TileSet("2.1.0", arrayOf(cloud.tileUrlTemplate)).apply {
-                minZoom = 0.0
-                maxZoom = 9.0
+            TileSet("2.1.0", cloud.tileUrlTemplate).apply {
+                minZoom = 0f
+                maxZoom = 9f
             },
             256
         )
         val layer = RasterLayer("gibs-layer", "gibs-src").withProperties(
             PropertyFactory.rasterOpacity(0.6f),
-            PropertyFactory.rasterFadeDuration(400),
+            PropertyFactory.rasterFadeDuration(400f),
         )
         runCatching {
             s.addSource(src)
@@ -466,20 +462,15 @@ class MapController(private val context: Context) {
     private fun handleMapClick(point: android.graphics.PointF) {
         val m = map ?: return
         runCatching {
-            val features = m.queryRenderedFeatures(point, "layer-flights", "layer-cameras")
-            val top = features.firstOrNull()
-            if (top != null) {
-                when (top.layerId()) {
-                    "layer-flights" -> {
-                        val icao = top.prop("icao")
-                        val f = renderedFlights[icao]?.flight
-                        if (f != null) { onFlightTap?.invoke(f); return }
-                    }
-                    "layer-cameras" -> {
-                        onCameraTapById?.invoke(top.prop("id"))
-                        return
-                    }
-                }
+            val flightHit = m.queryRenderedFeatures(point, "layer-flights").firstOrNull()
+            if (flightHit != null) {
+                val f = renderedFlights[flightHit.prop("icao")]?.flight
+                if (f != null) { onFlightTap?.invoke(f); return }
+            }
+            val cameraHit = m.queryRenderedFeatures(point, "layer-cameras").firstOrNull()
+            if (cameraHit != null) {
+                onCameraTapById?.invoke(cameraHit.prop("id"))
+                return
             }
         }
         m.cameraPosition.target?.let { onMapTap?.invoke(it) }

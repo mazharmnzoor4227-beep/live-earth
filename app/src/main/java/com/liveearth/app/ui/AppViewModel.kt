@@ -100,9 +100,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         controller.onMapTap = { latLng -> onMapTapped(latLng.latitude, latLng.longitude) }
         controller.onFlightTap = { f -> _state.update { it.copy(selectedFlight = f) } }
         controller.onCameraTapById = { id ->
-            id ?: return@onCameraTapById
-            _state.value.cameras.firstOrNull { it.id == id }
-                ?.let { c -> _state.update { it.copy(selectedCamera = c) } }
+            if (id != null) {
+                _state.value.cameras.firstOrNull { it.id == id }
+                    ?.let { c -> _state.update { it.copy(selectedCamera = c) } }
+            }
         }
         controller.onBearingChanged = { b -> _state.update { it.copy(bearing = b) } }
         controller.onCameraIdle = { _, _ -> if (_state.value.flightsOn) refreshFlightsNow() }
@@ -375,10 +376,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val bounds = c.visibleBounds ?: return
         viewModelScope.launch {
             val result = container.flights.fetchBBox(
-                lamin = bounds.latSouth,
-                lomin = bounds.lonWest,
-                lamax = bounds.latNorth,
-                lomax = bounds.lonEast,
+                lamin = bounds.latitudeSouth,
+                lomin = bounds.longitudeWest,
+                lamax = bounds.latitudeNorth,
+                lomax = bounds.longitudeEast,
             )
             result.onSuccess { list ->
                 lastGoodFlightsAt = System.currentTimeMillis()
