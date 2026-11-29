@@ -98,8 +98,8 @@ class MapController(private val context: Context) {
                 val pos = m.cameraPosition
                 pos.target?.let { onCameraIdle?.invoke(it, pos.zoom) }
             }
-            m.addOnMapClickListener { point ->
-                handleMapClick(point)
+            m.addOnMapClickListener { latLng ->
+                handleMapClick(m.projection.toScreenLocation(latLng))
                 true
             }
             m.setStyle(buildBaseStyle()) { s ->

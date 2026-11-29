@@ -5,11 +5,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -88,32 +92,32 @@ fun WeatherSheet(
     val density = LocalDensity.current
     val peekPx = with(density) { 96.dp.toPx() }
 
-    val sheetState = remember {
-        AnchoredDraggableState(
-            initialValue = SheetValue.Peek,
-            positionalThreshold = { distance -> distance * 0.5f },
-            velocityThreshold = { with(density) { 600.dp.toPx() } },
-            snapAnimationSpec = spring(dampingRatio = 0.85f, stiffness = 170f),
-        )
-    }
+    val offsetAnim = remember { Animatable(Float.MAX_VALUE) }
+    var sheetValue by remember { mutableStateOf(SheetValue.Peek) }
+    val scope = rememberCoroutineScope()
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val maxHeightPx = constraints.maxHeight.toFloat()
         val halfPx = maxHeightPx * 0.55f
         val fullPx = maxHeightPx * 0.92f
+        val peekOffset = fullPx - peekPx
+        val halfOffset = fullPx - halfPx
 
         LaunchedEffect(maxHeightPx) {
-            sheetState.updateAnchors(
-                DraggableAnchors {
-                    SheetValue.Peek at (fullPx - peekPx)
-                    SheetValue.Half at (fullPx - halfPx)
-                    SheetValue.Full at 0f
-                }
-            )
+            if (offsetAnim.value == Float.MAX_VALUE) offsetAnim.snapTo(peekOffset)
         }
 
-        LaunchedEffect(sheetState.offset) {
-            onSheetHeightChanged((fullPx - sheetState.offset).roundToInt().coerceAtLeast(0))
+        LaunchedEffect(offsetAnim.value) {
+            if (offsetAnim.value != Float.MAX_VALUE) {
+                onSheetHeightChanged((fullPx - offsetAnim.value).roundToInt().coerceAtLeast(0))
+            }
+        }
+
+        val dragState = rememberDraggableState { delta ->
+            scope.launch {
+                val target = (offsetAnim.value + delta).coerceIn(0f, peekOffset)
+                offsetAnim.snapTo(target)
+            }
         }
 
         val glassShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
@@ -122,11 +126,25 @@ fun WeatherSheet(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(with(density) { fullPx.toDp() })
-                .offset { IntOffset(0, sheetState.offset.roundToInt()) }
+                .offset { IntOffset(0, if (offsetAnim.value == Float.MAX_VALUE) peekOffset.roundToInt() else offsetAnim.value.roundToInt()) }
                 .glassPanel(glassShape)
-                .anchoredDraggable(sheetState, Orientation.Vertical)
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocity ->
+                        val anchors = listOf(0f to SheetValue.Full, halfOffset to SheetValue.Half, peekOffset to SheetValue.Peek)
+                        val current = offsetAnim.value
+                        val target = when {
+                            velocity < -600f -> anchors.firstOrNull { it.first < current - 1f } ?: anchors.first()
+                            velocity > 600f -> anchors.lastOrNull { it.first > current + 1f } ?: anchors.last()
+                            else -> anchors.minByOrNull { kotlin.math.abs(it.first - current) } ?: anchors.last()
+                        }
+                        sheetValue = target.second
+                        scope.launch { offsetAnim.animateTo(target.first, spring(dampingRatio = 0.85f, stiffness = 170f)) }
+                    },
+                )
         ) {
-            Crossfade(targetState = sheetState.currentValue, label = "sheetContent") { value ->
+            Crossfade(targetState = sheetValue, label = "sheetContent") { value ->
                 when (value) {
                     SheetValue.Peek -> PeekContent(weather, loading, settings)
                     SheetValue.Half -> HalfContent(weather, loading, settings)
